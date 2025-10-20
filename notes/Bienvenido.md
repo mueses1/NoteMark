@@ -53,7 +53,7 @@ Los fragmentos de bloques de código que usan la siguiente sintaxis aún no son 
 
 Ahora puedes usar enlaces! Haz clic en este enlace de ejemplo:
 
-[Visitar GitHub](https://github.com)
+[Visitar GitHub](https://github.com/mueses1/NoteMark)
 
 También puedes usar enlaces con texto descriptivo:
 [Documentación de Markdown](https://www.markdownguide.org)
