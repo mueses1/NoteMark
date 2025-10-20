@@ -1,18 +1,28 @@
-import { createNote, deleteNote, getNotes, readNote, writeNote } from '@/lib'
+import {
+  createNote,
+  createWelcomeNote,
+  deleteNote,
+  deleteNoteWithoutDialog,
+  getNotes,
+  readNote,
+  writeNote
+} from '@/lib'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { CreateNote, DeleteNote, GetNotes, ReadNote, WriteNote } from '@shared/types'
 import { BrowserWindow, app, ipcMain, shell } from 'electron'
 import { join } from 'path'
 import icon from '../../resources/icon.png?asset'
 
+let mainWindow: BrowserWindow | null = null
+
 function createWindow(): void {
   // Create the browser window.
-  const mainWindow = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 900,
     height: 670,
     show: false,
     autoHideMenuBar: true,
-    ...(process.platform === 'linux' ? { icon } : {}),
+    icon,
     center: true,
     title: 'NoteMark',
     frame: false,
@@ -22,13 +32,27 @@ function createWindow(): void {
     trafficLightPosition: { x: 15, y: 10 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: true,
-      contextIsolation: true
+      sandbox: false,
+      contextIsolation: true,
+      nodeIntegration: false
     }
   })
 
   mainWindow.on('ready-to-show', () => {
-    mainWindow.show()
+    mainWindow?.show()
+  })
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+
+  // Debug: verificar cuando el preload se carga
+  mainWindow.webContents.on('did-finish-load', () => {
+    console.log('Main: Page finished loading')
+  })
+
+  mainWindow.webContents.on('preload-error', (preloadPath, error) => {
+    console.error('Main: Preload error:', preloadPath, error)
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
@@ -36,8 +60,8 @@ function createWindow(): void {
     return { action: 'deny' }
   })
 
-  // HMR for renderer base on electron-vite cli.
-  // Load the remote URL for development or the local html file for production.
+// HMR para renderizador basado en la CLI de electron-vite.
+// Carga la URL remota para desarrollo o el archivo HTML local para producción.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
@@ -45,16 +69,15 @@ function createWindow(): void {
   }
 }
 
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
+// Este método se llamará cuando Electron haya finalizado la inicialización y esté listo para crear ventanas del navegador.
+// Algunas API solo se pueden usar después de que ocurra este evento.
 app.whenReady().then(() => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
 
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+// Abre o cierra DevTools por defecto con F12 en desarrollo.
+// Ignora CommandOrControl + R en producción.
+// Consulta https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
@@ -64,24 +87,56 @@ app.whenReady().then(() => {
   ipcMain.handle('writeNote', (_, ...args: Parameters<WriteNote>) => writeNote(...args))
   ipcMain.handle('createNote', (_, ...args: Parameters<CreateNote>) => createNote(...args))
   ipcMain.handle('deleteNote', (_, ...args: Parameters<DeleteNote>) => deleteNote(...args))
+  ipcMain.handle('deleteNoteWithoutDialog', (_, filename: string) =>
+    deleteNoteWithoutDialog(filename)
+  )
+  ipcMain.handle('createWelcomeNote', () => createWelcomeNote())
+
+  // Window controls
+  ipcMain.handle('window-minimize', () => {
+    console.log('Minimize handler called')
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.minimize()
+    }
+  })
+
+  ipcMain.handle('window-maximize', () => {
+    console.log('Maximize handler called')
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMaximized()) {
+        mainWindow.unmaximize()
+      } else {
+        mainWindow.maximize()
+      }
+    }
+  })
+
+  ipcMain.handle('window-close', () => {
+    console.log('Close handler called')
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.close()
+    }
+  })
+
+  ipcMain.handle('open-external', (_, url: string) => {
+    console.log('Opening external URL:', url)
+    shell.openExternal(url)
+  })
 
   createWindow()
 
   app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
+    //En macOS, es habitual recrear una ventana en la aplicación 
+    //cuando se hace clic en el ícono del dock y no hay otras ventanas abiertas.
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
 
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
+//Salir cuando se cierran todas las ventanas, excepto en macOS.
+// En ese caso, es habitual que las aplicaciones y su barra de menú permanezcan activas 
+//hasta que el usuario las cierre explícitamente con Cmd + Q.
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
 })
-
-// In this file you can include the rest of your app"s specific main process
-// code. You can also put them in separate files and require them here.

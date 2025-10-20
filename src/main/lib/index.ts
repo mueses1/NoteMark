@@ -1,15 +1,14 @@
-import { appDirectoryName, fileEncoding, welcomeNoteFilename } from '@shared/constants'
+import { fileEncoding, welcomeNoteFilename } from '@shared/constants'
 import { NoteInfo } from '@shared/models'
 import { CreateNote, DeleteNote, GetNotes, ReadNote, WriteNote } from '@shared/types'
 import { dialog } from 'electron'
 import { ensureDir, readFile, readdir, remove, stat, writeFile } from 'fs-extra'
 import { isEmpty } from 'lodash'
-import { homedir } from 'os'
 import path from 'path'
-import welcomeNoteFile from '../../../resources/welcomeNote.md?asset'
+import welcomeNoteFile from '../../../resources/simpleWelcome.md?asset'
 
 export const getRootDir = () => {
-  return `${homedir()}/${appDirectoryName}`
+  return path.resolve('notes')
 }
 
 export const getNotes: GetNotes = async () => {
@@ -25,7 +24,7 @@ export const getNotes: GetNotes = async () => {
   const notes = notesFileNames.filter((fileName) => fileName.endsWith('.md'))
 
   if (isEmpty(notes)) {
-    console.info('No notes found, creating a welcome note')
+    console.info('No se encontraron notas, creando una nota de bienvenida')
 
     const content = await readFile(welcomeNoteFile, { encoding: fileEncoding })
 
@@ -56,7 +55,7 @@ export const readNote: ReadNote = async (filename) => {
 export const writeNote: WriteNote = async (filename, content) => {
   const rootDir = getRootDir()
 
-  console.info(`Writing note ${filename}`)
+  console.info(`Nota de escritura ${filename}`)
   return writeFile(`${rootDir}/${filename}.md`, content, { encoding: fileEncoding })
 }
 
@@ -66,16 +65,16 @@ export const createNote: CreateNote = async () => {
   await ensureDir(rootDir)
 
   const { filePath, canceled } = await dialog.showSaveDialog({
-    title: 'New note',
-    defaultPath: `${rootDir}/Untitled.md`,
-    buttonLabel: 'Create',
+    title: 'Nuava nota',
+    defaultPath: `${rootDir}/Nota.md`,
+    buttonLabel: 'Crear',
     properties: ['showOverwriteConfirmation'],
     showsTagField: false,
     filters: [{ name: 'Markdown', extensions: ['md'] }]
   })
 
   if (canceled || !filePath) {
-    console.info('Note creation canceled')
+    console.info('Creación de notas cancelada')
     return false
   }
 
@@ -84,15 +83,15 @@ export const createNote: CreateNote = async () => {
   if (parentDir !== rootDir) {
     await dialog.showMessageBox({
       type: 'error',
-      title: 'Creation failed',
-      message: `All notes must be saved under ${rootDir}.
-      Avoid using other directories!`
+      title: 'La creación falló',
+      message: `Todas las notas deben guardarse en ${rootDir}.
+      ¡Evite utilizar otros directorios!`
     })
 
     return false
   }
 
-  console.info(`Creating note: ${filePath}`)
+  console.info(`Creando nota: ${filePath}`)
   await writeFile(filePath, '')
 
   return filename
@@ -103,19 +102,51 @@ export const deleteNote: DeleteNote = async (filename) => {
 
   const { response } = await dialog.showMessageBox({
     type: 'warning',
-    title: 'Delete note',
-    message: `Are you sure you want to delete ${filename}?`,
+    title: 'Eliminar nota',
+    message: `¿Estás seguro de que quieres eliminar? ${filename}?`,
     buttons: ['Delete', 'Cancel'], // 0 is Delete, 1 is Cancel
     defaultId: 1,
     cancelId: 1
   })
 
   if (response === 1) {
-    console.info('Note deletion canceled')
+    console.info('Eliminación de nota cancelada por el usuario')
     return false
   }
 
-  console.info(`Deleting note: ${filename}`)
+  console.info(`Eliminar nota: ${filename}`)
   await remove(`${rootDir}/${filename}.md`)
   return true
+}
+
+export const deleteNoteWithoutDialog = async (filename: string): Promise<boolean> => {
+  const rootDir = getRootDir()
+
+  try {
+    console.info(`Eliminar nota: ${filename}`)
+    await remove(`${rootDir}/${filename}.md`)
+    return true
+  } catch (error) {
+    console.error('Error al eliminar la nota:', error)
+    return false
+  }
+}
+
+export const createWelcomeNote = async (): Promise<string | false> => {
+  const rootDir = getRootDir()
+
+  await ensureDir(rootDir)
+
+  try {
+    const content = await readFile(welcomeNoteFile, { encoding: fileEncoding })
+
+    // create the welcome note
+    await writeFile(`${rootDir}/${welcomeNoteFilename}`, content, { encoding: fileEncoding })
+
+    console.info('Nota de bienvenida creada con éxito')
+    return welcomeNoteFilename.replace(/\.md$/, '') // return title without .md extension
+  } catch (error) {
+    console.error('Error al crear la nota de bienvenida:', error)
+    return false
+  }
 }

@@ -58,7 +58,3 @@ Puedes compilar la aplicación para tu plataforma específica usando uno de los 
     ```
 
 Esto generará un paquete distribuible en el directorio `out`.
-
-## Licencia
-
-Este proyecto está bajo la Licencia MIT - mira el archivo [LICENSE](LICENSE) para más detalles.

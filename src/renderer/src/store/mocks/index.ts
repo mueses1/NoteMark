@@ -2,19 +2,19 @@ import { NoteInfo } from '@shared/models'
 
 export const notesMock: NoteInfo[] = [
   {
-    title: `Welcome 👋🏻`,
+    title: `Bienvenido👋🏻`,
     lastEditTime: new Date().getTime()
   },
   {
-    title: 'Note 1',
+    title: 'Nota 1',
     lastEditTime: new Date().getTime()
   },
   {
-    title: 'Note 2',
+    title: 'Nota 2',
     lastEditTime: new Date().getTime()
   },
   {
-    title: 'Note 3',
+    title: 'Nota 3',
     lastEditTime: new Date().getTime()
   }
 ]
